@@ -278,7 +278,7 @@ class Level extends Phaser.Scene {
       .setOrigin(0.5, 0).setScrollFactor(0).setDepth(21);
     // El navegador solo deja pasar a pantalla completa al soltar el dedo o el ratón.
     if (this.scale.fullscreen.available)
-      this.add.image(W - 14, 25, 'fullscreen').setScrollFactor(0).setDepth(32).setAlpha(0.75)
+      this.add.image(72, 11, 'fullscreen').setScrollFactor(0).setDepth(32).setAlpha(0.75)
         .setInteractive(new Phaser.Geom.Rectangle(-8, -7, 27, 23), Phaser.Geom.Rectangle.Contains)
         .on('pointerup', () => this.scale.toggleFullscreen());
     this.refresh();

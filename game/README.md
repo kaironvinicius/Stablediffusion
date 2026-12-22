@@ -19,7 +19,7 @@ npm run export   # un solo archivo en export/index.html, listo para compartir
 | Golpear | J o X | X (Cuadrado) |
 | Diálogos | Arriba/abajo y espacio | Stick y A |
 | Silenciar | M | |
-| Pantalla completa | F, o el icono de arriba a la derecha | |
+| Pantalla completa | F, o el icono junto a los corazones | |
 
 - `src/art.ts`: personajes, ciudad y objetos.
 - `src/main.ts`: el nivel (posiciones al principio del archivo), historia y control.
