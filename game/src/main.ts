@@ -9,7 +9,7 @@ const FLOOR = GROUND - 18;
 
 // Recorrido del nivel, de izquierda a derecha.
 const VAGABOND = 330, MERCHANT = 2350, ESCAPE = 2960, ANDRE = 3085;
-const CHECKPOINTS = [60, 720, 1270, 2130];
+const CHECKPOINTS = [60, 720, 1270, 2095];
 const PUDDLES = [200, 480, 800, 1890, 2660];
 const PROPS: [number, number, string][] = [
   [420, 0, 'trash'], [570, 0, 'crate'],
@@ -19,7 +19,11 @@ const PROPS: [number, number, string][] = [
   [2520, 0, 'crate'], [2740, 0, 'barrel'], [2850, 0, 'trash'],
 ];
 const LEDGES: [number, number][] = [[1370, 140], [1460, 108], [1570, 108], [1670, 132]];
-const THUGS: [home: number, min: number, max: number][] = [[880, 800, 950], [1560, 1400, 1730], [1970, 1860, 2040]];
+const THUGS: [home: number, min: number, max: number][] = [
+  [880, 800, 950], [1560, 1400, 1730], [1970, 1860, 2040],
+  // Junto a la tienda: dos en la entrada y uno en la ruta de huida.
+  [2185, 2165, 2235], [2230, 2170, 2240], [2640, 2570, 2700],
+];
 const BILLS: [number, number][] = [[570, 150], [1030, 130], [1460, 88], [1570, 88], [1790, 150], [2070, 150]];
 
 interface Save {
@@ -277,8 +281,8 @@ class Level extends Phaser.Scene {
     };
     button(26, H - 24, '◀', 'left');
     button(72, H - 24, '▶', 'right');
-    button(W - 26, H - 40, '▲', 'jump');
-    button(W - 70, H - 24, '✊', 'punch');
+    button(W - 26, H - 68, '▲', 'jump');
+    button(W - 26, H - 24, '✊', 'punch');
   }
 
   // ---------- Historia ----------
