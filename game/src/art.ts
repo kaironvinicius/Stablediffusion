@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 /** Lo que ve la cámara. Más pequeño = más zoom. */
 export const W = 304, H = 171;
 /** Tamaño del mundo. */
-export const WORLD = 3200, WORLD_H = 216, GROUND = 188;
+export const WORLD = 3840, WORLD_H = 216, GROUND = 188;
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -206,7 +206,7 @@ export function createTextures(scene: Phaser.Scene) {
     box(c, '#6d5c85', 0, 0, WORLD, 1);
     for (let x = 0; x < WORLD; x += 24) box(c, '#191322', x, 1, 1, 9);
     box(c, '#100c18', 0, 10, WORLD, WORLD_H - GROUND - 10);
-    for (let i = 0; i < 1800; i++) box(c, '#3d3350', r() * WORLD, 2 + r() * 26, 2, 1);
+    for (let i = 0; i < 2200; i++) box(c, '#3d3350', r() * WORLD, 2 + r() * 26, 2, 1);
   });
 
   texture(scene, 'crate', 20, 18, c => {
@@ -265,6 +265,33 @@ export function createTextures(scene: Phaser.Scene) {
     box(c, '#ffffff', 1, 3, 5, 1); box(c, '#ffffff', 2, 4, 3, 1); box(c, '#ffffff', 3, 5, 1, 1);
   });
   texture(scene, 'drop', 1, 7, c => box(c, 'rgba(180,200,255,0.55)', 0, 0, 1, 7));
+  texture(scene, 'pallet', 48, 6, c => {
+    box(c, '#d8a03a', 0, 0, 48, 6);
+    for (let x = 0; x < 48; x += 8) box(c, '#2a1c22', x, 2, 4, 3);
+    box(c, '#ffe27a', 0, 0, 48, 1);
+  });
+  texture(scene, 'lattice', 10, 10, c => {
+    box(c, '#a87a2c', 0, 0, 10, 1); box(c, '#a87a2c', 0, 9, 10, 1);
+    box(c, '#a87a2c', 0, 0, 1, 10); box(c, '#a87a2c', 9, 0, 1, 10);
+    for (let i = 1; i < 9; i++) box(c, '#7a5820', i, i, 1, 1);
+  });
+  texture(scene, 'truck', 56, 38, c => {
+    box(c, '#7a5820', 2, 18, 52, 12); box(c, '#d8a03a', 2, 18, 52, 2);
+    box(c, '#a87a2c', 2, 4, 18, 16); box(c, '#4f6a8a', 5, 7, 9, 7);
+    box(c, '#4a4238', 24, 6, 20, 13); box(c, '#8a93a8', 30, 8, 6, 6);
+    for (const x of [6, 24, 40]) { box(c, '#0b0910', x, 26, 11, 12); box(c, '#8a93a8', x + 3, 30, 5, 5); }
+  });
+  texture(scene, 'panel', 14, 26, c => {
+    box(c, '#4d5560', 5, 12, 4, 14); box(c, '#6c7683', 0, 0, 14, 14); box(c, '#0d0817', 2, 2, 10, 6);
+    box(c, '#ff4a3a', 3, 10, 3, 3); box(c, '#d8cdb8', 9, 9, 2, 4);
+  });
+  texture(scene, 'wall', 22, 110, c => {
+    box(c, '#7b6c92', 0, 0, 22, 110);
+    for (let row = 0; row < 14; row++)
+      for (let i = -1; i < 2; i++) box(c, '#594a70', i * 12 + (row % 2) * 6 + 1, row * 8 + 7, 11, 7);
+    box(c, '#d8a03a', 0, 0, 22, 6);
+    for (let x = 0; x < 22; x += 8) box(c, '#2a1c22', x, 1, 4, 4);
+  });
   texture(scene, 'spark', 2, 2, c => box(c, '#ffffff', 0, 0, 2, 2));
   texture(scene, 'smoke', 20, 14, c => {
     const puff = (color: string, up: number) => {

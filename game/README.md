@@ -14,6 +14,7 @@ npm run build    # versión final en dist/
 | Moverse | Flechas o A/D | Stick izquierdo |
 | Correr | Shift | R2 |
 | Saltar | Espacio, arriba o W | A (X en PlayStation) |
+| Usar | E | Y (Triángulo) |
 | Golpear | J o X | X (Cuadrado) |
 | Diálogos | Arriba/abajo y espacio | Stick y A |
 | Silenciar | M | |
@@ -21,5 +22,6 @@ npm run build    # versión final en dist/
 - `src/art.ts`: personajes, ciudad y objetos.
 - `src/main.ts`: el nivel (posiciones al principio del archivo), historia y control.
 - `src/thug.ts`: comportamiento de los matones robot.
+- `src/lift.ts`: grúas.
 - `src/dialog.ts`: caja de diálogo y decisiones.
 - `src/audio.ts`: efectos sintetizados.
