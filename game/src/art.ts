@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
 
 // Todo el arte del juego se dibuja aquí: no hay ningún archivo de imagen.
-export const W = 384, H = 216, WORLD = 3200, GROUND = 188;
+/** Lo que ve la cámara. Más pequeño = más zoom. */
+export const W = 304, H = 171;
+/** Tamaño del mundo. */
+export const WORLD = 3200, WORLD_H = 216, GROUND = 188;
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -24,7 +27,7 @@ function texture(scene: Phaser.Scene, key: string, w: number, h: number, draw: (
 
 export const FRAME_W = 32, FRAME_H = 36;
 export const IDLE = [0, 1], RUN = [2, 3, 4, 5, 6, 7, 8, 9];
-export const JUMP = 10, FALL = 11, WINDUP = 12, PUNCH = 13, HURT = 14;
+export const JUMP = 10, FALL = 11, WINDUP = 12, PUNCH = 13, HURT = 14, KICK = 15;
 
 interface Pose {
   bob: number;
@@ -34,6 +37,8 @@ interface Pose {
   /** Puño: recogido (-1), estirado (1) o brazo normal (0). */
   fist?: -1 | 0 | 1;
   lean?: number;
+  /** Patada: la pierna delantera va estirada en horizontal. */
+  kick?: boolean;
 }
 
 interface Look {
@@ -90,7 +95,12 @@ function person(c: Ctx, frameX: number, p: Pose, k: Look) {
   box(c, k.topShade, x + 10 - p.arm, 14 + y, 3, 8);            // brazo trasero
   box(c, k.shade, x + 10 - p.arm, 22 + y, 3, 2);
   leg(c, ox, 23 + y, p.legs[1][0], p.legs[1][1], k.legsBack);
-  leg(c, ox, 23 + y, p.legs[0][0], p.legs[0][1], k.legs);
+  if (p.kick) {
+    // Más clara que en reposo: la patada tiene que leerse sobre el fondo oscuro.
+    box(c, '#5b5482', x + 11, 20 + y, 12, 5);
+    box(c, '#8a82b8', x + 11, 20 + y, 12, 1);
+    box(c, '#a5623f', x + 22, 17 + y, 4, 8);
+  } else leg(c, ox, 23 + y, p.legs[0][0], p.legs[0][1], k.legs);
   box(c, k.top, x + 8, 13 + y, 8, 10);
   if (k.belly) box(c, k.top, x + 15, 16 + y, 3, 7);
   box(c, k.topShade, x + 8, 13 + y, 2, 10);
@@ -141,6 +151,7 @@ function poses(): Pose[] {
     { bob: 1, legs: [[3, 0], [-4, 0]], arm: 0, fist: -1, lean: -1 },
     { bob: 0, legs: [[5, 0], [-5, 0]], arm: -2, fist: 1, lean: 2 },
     { bob: 1, legs: [[3, 0], [-2, 0]], arm: -4, lean: -3 },
+    { bob: 0, legs: [[0, 0], [-3, 5]], arm: -4, lean: -2, kick: true },
   ];
 }
 
@@ -150,9 +161,9 @@ function skyline(c: Ctx, width: number, seed: number, base: string, window: stri
   const r = seeded(seed);
   for (let x = 0; x < width; ) {
     const w = 28 + Math.floor(r() * 46), h = minH + Math.floor(r() * (maxH - minH)), top = GROUND - h;
-    box(c, base, x, top, w, H - top);
+    box(c, base, x, top, w, WORLD_H - top);
     box(c, 'rgba(255,255,255,0.07)', x, top, w, 1);
-    box(c, 'rgba(0,0,0,0.25)', x + w - 4, top, 4, H - top);
+    box(c, 'rgba(0,0,0,0.25)', x + w - 4, top, 4, WORLD_H - top);
     if (r() > 0.6) { box(c, base, x + 6, top - 9, 9, 7); box(c, base, x + 10, top - 16, 1, 7); }
     for (let wy = top + 7; wy < GROUND - 14; wy += 11)
       for (let wx = x + 5; wx < x + w - 8; wx += 9)
@@ -174,16 +185,16 @@ export function createTextures(scene: Phaser.Scene) {
     g.addColorStop(0, '#0a0718'); g.addColorStop(1, '#3b1846');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
   });
-  texture(scene, 'far', WORLD, H, c => skyline(c, WORLD, 7, '#231639', '#6b5a8e', 70, 140));
-  texture(scene, 'mid', WORLD, H, c => skyline(c, WORLD, 41, '#331b4a', '#c98a5a', 45, 110));
-  texture(scene, 'near', WORLD, H, c => skyline(c, WORLD, 113, '#1b1030', '#e6b566', 30, 84));
+  texture(scene, 'far', WORLD, WORLD_H, c => skyline(c, WORLD, 7, '#231639', '#6b5a8e', 70, 140));
+  texture(scene, 'mid', WORLD, WORLD_H, c => skyline(c, WORLD, 41, '#331b4a', '#c98a5a', 45, 110));
+  texture(scene, 'near', WORLD, WORLD_H, c => skyline(c, WORLD, 113, '#1b1030', '#e6b566', 30, 84));
 
-  texture(scene, 'street', WORLD, H - GROUND, c => {
+  texture(scene, 'street', WORLD, WORLD_H - GROUND, c => {
     const r = seeded(5);
-    box(c, '#2b2338', 0, 0, WORLD, H - GROUND);
+    box(c, '#2b2338', 0, 0, WORLD, WORLD_H - GROUND);
     box(c, '#6d5c85', 0, 0, WORLD, 1);
     for (let x = 0; x < WORLD; x += 24) box(c, '#191322', x, 1, 1, 9);
-    box(c, '#100c18', 0, 10, WORLD, H - GROUND - 10);
+    box(c, '#100c18', 0, 10, WORLD, WORLD_H - GROUND - 10);
     for (let i = 0; i < 1800; i++) box(c, '#3d3350', r() * WORLD, 2 + r() * 26, 2, 1);
   });
 

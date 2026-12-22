@@ -1,30 +1,32 @@
 import Phaser from 'phaser';
-import { createTextures, W, H, WORLD, GROUND, IDLE, RUN, JUMP, FALL, PUNCH, HURT } from './art';
+import { createTextures, W, H, WORLD, WORLD_H, GROUND, IDLE, RUN, JUMP, FALL, PUNCH, HURT, KICK } from './art';
 import { Dialog } from './dialog';
 import { Thug } from './thug';
 import * as audio from './audio';
 
-const WALK = 70, SPRINT = 125, JUMP_SPEED = 290, MAX_HP = 5;
+const WALK = 70, SPRINT = 125, MAX_HP = 5;
+// Salto: corriendo se llega algo más alto, y al soltar el botón se corta la subida.
+const GRAVITY = 900, JUMP_WALK = 280, JUMP_RUN = 300, JUMP_CUT = 190;
 const FLOOR = GROUND - 18;
 
 // Recorrido del nivel, de izquierda a derecha.
 const VAGABOND = 330, MERCHANT = 2350, ESCAPE = 2960, ANDRE = 3085;
-const CHECKPOINTS = [60, 720, 1270, 2095];
+const CHECKPOINTS = [110, 720, 1270, 2095];
 const PUDDLES = [200, 480, 800, 1890, 2660];
 const PROPS: [number, number, string][] = [
   [420, 0, 'trash'], [570, 0, 'crate'],
   [1010, 0, 'crate'], [1030, 0, 'crate'], [1030, 18, 'crate'], [1090, 0, 'barrel'], [1160, 0, 'barrel'], [1174, 0, 'barrel'],
-  [1310, 0, 'crate'],
+  [1295, 0, 'crate'], [1315, 0, 'crate'],
   [1790, 0, 'crate'], [2070, 0, 'trash'],
   [2520, 0, 'crate'], [2740, 0, 'barrel'], [2850, 0, 'trash'],
 ];
-const LEDGES: [number, number][] = [[1370, 140], [1460, 108], [1570, 108], [1670, 132]];
+const LEDGES: [number, number][] = [[1370, 140], [1460, 108], [1556, 108], [1656, 132]];
 const THUGS: [home: number, min: number, max: number][] = [
   [880, 800, 950], [1560, 1400, 1730], [1970, 1860, 2040],
   // Junto a la tienda: dos en la entrada y uno en la ruta de huida.
   [2185, 2165, 2235], [2230, 2170, 2240], [2640, 2570, 2700],
 ];
-const BILLS: [number, number][] = [[570, 150], [1030, 130], [1460, 88], [1570, 88], [1790, 150], [2070, 150]];
+const BILLS: [number, number][] = [[570, 150], [1030, 130], [1460, 88], [1556, 88], [1790, 150], [2070, 150]];
 
 interface Save {
   checkpoint: number;
@@ -64,6 +66,9 @@ class Level extends Phaser.Scene {
   private hint!: Phaser.GameObjects.Text;
 
   private airborne = false;
+  /** Subiendo por un salto que aún se puede acortar. */
+  private rising = false;
+  private touchJumpHeld = false;
   private lastGround = 0;
   private jumpAsked = -1000;
   private punchUntil = 0;
@@ -79,7 +84,7 @@ class Level extends Phaser.Scene {
 
   create() {
     Object.assign(this, {
-      thugs: [], buttons: [], hearts: [], hp: MAX_HP, scripted: false, chase: false, ended: false, airborne: false, replay: undefined,
+      thugs: [], buttons: [], hearts: [], hp: MAX_HP, scripted: false, chase: false, ended: false, airborne: false, rising: false, touchJumpHeld: false, replay: undefined,
       safeUntil: 0, staggerUntil: 0, punchUntil: 0, punchReady: 0, jumpAsked: -1000,
       touch: { left: false, right: false, jump: false, punch: false },
     });
@@ -97,7 +102,7 @@ class Level extends Phaser.Scene {
     }
 
     this.city();
-    this.physics.world.setBounds(0, 0, WORLD, H);
+    this.physics.world.setBounds(0, 0, WORLD, WORLD_H);
     const [solids, ledges] = this.obstacles();
 
     this.add.sprite(VAGABOND, FLOOR, 'vagabond').setDepth(4).setFlipX(true).play('vagabond-idle');
@@ -136,7 +141,7 @@ class Level extends Phaser.Scene {
     this.hud();
     this.dialog = new Dialog(this);
     this.controls();
-    this.cameras.main.setBounds(0, 0, WORLD, H).startFollow(this.marco, true, 0.12, 0.12).fadeIn(500);
+    this.cameras.main.setBounds(0, 0, WORLD, WORLD_H).startFollow(this.marco, true, 0.12, 0.12).fadeIn(500);
 
     if (!save.intro) void this.intro();
   }
@@ -225,7 +230,7 @@ class Level extends Phaser.Scene {
       this.hearts.push(this.add.image(8 + i * 10, 8, 'heart').setOrigin(0).setScrollFactor(0).setDepth(21));
     const font = { fontFamily: 'monospace', fontSize: '10px', color: '#8fd69a' };
     this.cash = this.add.text(W - 8, 5, '', font).setOrigin(1, 0).setScrollFactor(0).setDepth(21);
-    this.hint = this.add.text(W / 2, 24, '', { ...font, fontSize: '9px', color: '#eeeaf4', align: 'center' })
+    this.hint = this.add.text(W / 2, 24, '', { ...font, fontSize: '9px', color: '#eeeaf4', backgroundColor: '#0d0817cc', padding: { x: 5, y: 2 } })
       .setOrigin(0.5, 0).setScrollFactor(0).setDepth(21);
     this.refresh();
   }
@@ -249,8 +254,8 @@ class Level extends Phaser.Scene {
     else if (x < 180) text = t ? '◀ ▶ moverse' : '← → moverse    Shift: correr';
     else if (x > 370 && x < 560) text = t ? '▲ saltar' : 'Espacio: saltar';
     else if (x > 730 && x < 960 && !save.downed.includes(0)) text = t ? '✊ golpear, o salta por encima' : 'J: golpear, o salta por encima';
-    else if (x > 1240 && x < 1400) text = 'Sube por las escaleras de emergencia';
-    this.hint.setText(this.scripted ? '' : text);
+    else if (x > 1240 && x < 1400) text = 'Salta a las cajas y sube por las escaleras';
+    this.hint.setText(text).setVisible(!!text && !this.scripted);
   }
 
   private controls() {
@@ -277,12 +282,16 @@ class Level extends Phaser.Scene {
       if (name === 'left' || name === 'right')
         b.on('pointerup', set(false)).on('pointerout', set(false))
           .on('pointerover', (p: Phaser.Input.Pointer) => p.isDown && set(true)());
+      if (name === 'jump') {
+        const hold = (on: boolean) => () => { this.touchJumpHeld = on; };
+        b.on('pointerdown', hold(true)).on('pointerup', hold(false)).on('pointerout', hold(false));
+      }
       this.buttons.push(b, l);
     };
     button(26, H - 24, '◀', 'left');
     button(72, H - 24, '▶', 'right');
-    button(W - 26, H - 68, '▲', 'jump');
-    button(W - 26, H - 24, '✊', 'punch');
+    button(W - 26, H - 24, '▲', 'jump');
+    button(W - 70, H - 24, '✊', 'punch');
   }
 
   // ---------- Historia ----------
@@ -424,7 +433,7 @@ class Level extends Phaser.Scene {
       '', this.isTouch ? 'Toca para jugar otra vez' : 'Espacio: jugar otra vez',
     ].join('\n');
     this.add.rectangle(0, 0, W, H, 0x07050d, 0.86).setOrigin(0).setScrollFactor(0).setDepth(40);
-    this.add.text(W / 2, H / 2, text, { fontFamily: 'monospace', fontSize: '10px', color: '#eeeaf4', lineSpacing: 4 })
+    this.add.text(W / 2, H / 2, text, { fontFamily: 'monospace', fontSize: '9px', color: '#eeeaf4', lineSpacing: 1 })
       .setOrigin(0.5).setScrollFactor(0).setDepth(41);
     this.time.delayedCall(500, () => {
       const again = () => { save = fresh(); this.scene.restart(); };
@@ -446,7 +455,8 @@ class Level extends Phaser.Scene {
   private punch(time: number) {
     if (time < this.punchReady) return;
     this.punchReady = time + 300;
-    this.punchUntil = time + 150;
+    // En el aire es una patada: mismo golpe, se ve un poco más.
+    this.punchUntil = time + (this.airborne ? 240 : 150);
     audio.swing();
     const facing = this.marco.flipX ? -1 : 1;
     const target = this.thugs.find(t => {
@@ -502,6 +512,7 @@ class Level extends Phaser.Scene {
       // En pantalla táctil Marco va siempre corriendo.
       run: k.SHIFT.isDown || (pad?.R2 ?? 0) > 0.3 || t.left || t.right,
       jump: up || space || t.jump || (now.a && !was.a),
+      jumpHeld: k.SPACE.isDown || k.UP.isDown || k.W.isDown || now.a || this.touchJumpHeld,
       punch: tapped('KeyJ', 'KeyX') || t.punch || (now.x && !was.x),
       confirm: space || enter || (now.a && !was.a),
       up: up || (now.up && !was.up),
@@ -551,16 +562,23 @@ class Level extends Phaser.Scene {
       if (input.dir) m.setFlipX(input.dir < 0);
       // Margen de tolerancia para que el salto responda bien.
       if (time - this.jumpAsked < 110 && time - this.lastGround < 90) {
-        m.setVelocityY(-JUMP_SPEED);
+        m.setVelocityY(input.run && input.dir ? -JUMP_RUN : -JUMP_WALK);
+        this.rising = true;
         this.jumpAsked = this.lastGround = -1000;
         audio.jump();
       }
     }
 
+    if (body.velocity.y >= 0) this.rising = false;
+    if (this.rising && !input.jumpHeld) {
+      m.setVelocityY(Math.max(body.velocity.y, -JUMP_CUT));
+      this.rising = false;
+    }
+
     if (onGround && this.airborne) audio.land();
     this.airborne = !onGround;
     if (time < this.staggerUntil) { m.stop(); m.setFrame(HURT); }
-    else if (time < this.punchUntil) { m.stop(); m.setFrame(PUNCH); }
+    else if (time < this.punchUntil) { m.stop(); m.setFrame(onGround ? PUNCH : KICK); }
     else if (!onGround) { m.stop(); m.setFrame(body.velocity.y < 0 ? JUMP : FALL); }
     else {
       m.play(input.dir ? 'marco-run' : 'marco-idle', true);
@@ -596,7 +614,7 @@ const game = new Phaser.Game({
   backgroundColor: '#07050d',
   input: { gamepad: true },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 700 } } },
+  physics: { default: 'arcade', arcade: { gravity: { x: 0, y: GRAVITY } } },
   scene: Level,
 });
 // Para las pruebas automáticas.

@@ -29,8 +29,8 @@ export class Thug extends Phaser.Physics.Arcade.Sprite {
 
   halt() {
     if (this.down) return;
-    this.setVelocityX(0);
-    if (this.mode === 'patrol') this.play('thug-idle', true);
+    this.mode = 'patrol';
+    this.setVelocityX(0).clearTint().play('thug-idle', true);
   }
 
   /** Devuelve true si el golpe lo tumba. */

@@ -42,14 +42,17 @@ export class Dialog {
       this.parts.push(o);
       return o;
     };
-    fix(s.add.rectangle(6, TOP, W - 12, 60, 0x0d0817, 0.94).setOrigin(0).setStrokeStyle(1, 0x6d5c85), 30);
     fix(s.add.text(14, TOP + 4, who.toUpperCase(), { ...FONT, fontStyle: 'bold', color: NAMES[who] ?? '#ffffff' }), 31);
-    fix(s.add.text(14, TOP + 16, text, { ...FONT, wordWrap: { width: W - 30 } }), 31);
+    const body = fix(s.add.text(14, TOP + 16, text, { ...FONT, wordWrap: { width: W - 30 } }), 31);
+    // La caja crece con el texto y las opciones.
+    const optionsY = 20 + body.height;
+    const height = Math.max(50, optionsY + 13 * labels.length + 3);
+    fix(s.add.rectangle(6, TOP, W - 12, height, 0x0d0817, 0.94).setOrigin(0).setStrokeStyle(1, 0x6d5c85), 30);
     this.options = labels.map((_, i) =>
-      fix(s.add.text(14, TOP + 60 - 13 * (labels.length - i) - 1, '', FONT), 31)
+      fix(s.add.text(14, TOP + optionsY + 13 * i, '', FONT), 31)
         .setInteractive()
         .on('pointerdown', () => { this.selected = i; this.confirm(); }));
-    if (!labels.length) fix(s.add.text(W - 20, TOP + 47, '▼', { ...FONT, fontSize: '8px', color: '#b9b4c9' }), 31);
+    if (!labels.length) fix(s.add.text(W - 20, TOP + height - 12, '▼', { ...FONT, fontSize: '8px', color: '#b9b4c9' }), 31);
     this.paint();
     return new Promise(resolve => { this.done = resolve; });
   }
