@@ -510,7 +510,7 @@ class Level extends Phaser.Scene {
   private summary() {
     const line = (label: string, value: string) => label.padEnd(16, '.') + ' ' + value;
     const text = [
-      'MORGANA STEEL', 'Nivel 1 completado', '',
+      'MORGANA STEEL', 'Robots & Gangsters', 'Nivel 1 completado', '',
       line('Puntos', String(save.score)),
       line('Dinero', `$${save.money}`),
       line('Billetes', `${save.bills.length} de ${BILLS.length}`),
