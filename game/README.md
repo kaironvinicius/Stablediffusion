@@ -7,6 +7,7 @@ el sonido se generan por código; no hay archivos de imagen ni de audio.
 npm install
 npm run dev      # servidor de desarrollo
 npm run build    # versión final en dist/
+npm run export   # un solo archivo en export/index.html, listo para compartir
 ```
 
 | Acción | Teclado | Mando |
@@ -18,6 +19,7 @@ npm run build    # versión final en dist/
 | Golpear | J o X | X (Cuadrado) |
 | Diálogos | Arriba/abajo y espacio | Stick y A |
 | Silenciar | M | |
+| Pantalla completa | F, o el icono de arriba a la derecha | |
 
 - `src/art.ts`: personajes, ciudad y objetos.
 - `src/main.ts`: el nivel (posiciones al principio del archivo), historia y control.

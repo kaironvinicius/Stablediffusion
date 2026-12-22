@@ -292,6 +292,10 @@ export function createTextures(scene: Phaser.Scene) {
     box(c, '#d8a03a', 0, 0, 22, 6);
     for (let x = 0; x < 22; x += 8) box(c, '#2a1c22', x, 1, 4, 4);
   });
+  texture(scene, 'fullscreen', 11, 9, c => {
+    for (const [x, y] of [[0, 0], [8, 0], [0, 8], [8, 8]]) box(c, '#eeeaf4', x, y, 3, 1);
+    for (const [x, y] of [[0, 0], [10, 0], [0, 6], [10, 6]]) box(c, '#eeeaf4', x, y, 1, 3);
+  });
   texture(scene, 'spark', 2, 2, c => box(c, '#ffffff', 0, 0, 2, 2));
   texture(scene, 'smoke', 20, 14, c => {
     const puff = (color: string, up: number) => {

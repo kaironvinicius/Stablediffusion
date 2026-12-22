@@ -276,6 +276,11 @@ class Level extends Phaser.Scene {
     this.comboText = this.add.text(W / 2 + 26, 5, '', { ...font, fontStyle: 'bold', color: '#ff8fc4' }).setScrollFactor(0).setDepth(21);
     this.hint = this.add.text(W / 2, 24, '', { ...font, fontSize: '9px', color: '#eeeaf4', backgroundColor: '#0d0817cc', padding: { x: 5, y: 2 } })
       .setOrigin(0.5, 0).setScrollFactor(0).setDepth(21);
+    // El navegador solo deja pasar a pantalla completa al soltar el dedo o el ratón.
+    if (this.scale.fullscreen.available)
+      this.add.image(W - 14, 25, 'fullscreen').setScrollFactor(0).setDepth(32).setAlpha(0.75)
+        .setInteractive(new Phaser.Geom.Rectangle(-8, -7, 27, 23), Phaser.Geom.Rectangle.Contains)
+        .on('pointerup', () => this.scale.toggleFullscreen());
     this.refresh();
   }
 
@@ -342,6 +347,9 @@ class Level extends Phaser.Scene {
       if (!e.repeat) this.taps.add(e.code);
     });
     kb.on('keydown-M', () => audio.toggleMute());
+    kb.on('keydown-F', () => this.scale.toggleFullscreen());
+    // En móviles el sonido solo se desbloquea al levantar el dedo.
+    this.input.on('pointerup', () => audio.startAudio());
     this.input.on('pointerdown', () => audio.startAudio());
     this.isTouch = this.sys.game.device.input.touch && matchMedia('(pointer: coarse)').matches;
     if (!this.isTouch) return;
