@@ -15,6 +15,18 @@ function burst(freq: number, type: BiquadFilterType, volume: number, seconds: nu
   src.start(0, Math.random(), seconds);
 }
 
+function tone(freq: number, volume: number, seconds: number, delay = 0) {
+  if (!ctx) return;
+  const t = ctx.currentTime + delay, osc = ctx.createOscillator(), gain = ctx.createGain();
+  osc.type = 'square';
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + seconds);
+  osc.connect(gain).connect(master);
+  osc.start(t);
+  osc.stop(t + seconds);
+}
+
 /** Los navegadores solo permiten sonido tras una pulsación del jugador. */
 export function startAudio() {
   if (ctx) { void ctx.resume(); return; }
@@ -38,4 +50,9 @@ export function startAudio() {
 export const step = () => burst(500, 'lowpass', 0.25, 0.07);
 export const jump = () => burst(1400, 'bandpass', 0.2, 0.12);
 export const land = () => burst(300, 'lowpass', 0.5, 0.14);
+export const hit = () => { burst(900, 'lowpass', 0.7, 0.1); burst(160, 'lowpass', 0.9, 0.16); };
+export const swing = () => burst(2200, 'bandpass', 0.12, 0.09);
+export const splash = () => burst(1800, 'highpass', 0.08, 0.1);
+export const talk = () => tone(220 + Math.random() * 60, 0.03, 0.04);
+export const coin = () => { tone(880, 0.05, 0.08); tone(1320, 0.05, 0.16, 0.07); };
 export const toggleMute = () => { if (ctx) master.gain.value = master.gain.value ? 0 : 1; };

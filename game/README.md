@@ -1,7 +1,7 @@
-# Bajo las Órdenes (prueba de estilo)
+# Bajo las Órdenes
 
-Escena de prueba: Marco en una calle con lluvia y neón. Todo el arte y el
-sonido se generan por código; no hay archivos de imagen ni de audio.
+Plataformas 2D noir. Ahora mismo contiene el Nivel 1 completo. Todo el arte y
+el sonido se generan por código; no hay archivos de imagen ni de audio.
 
 ```bash
 npm install
@@ -9,5 +9,17 @@ npm run dev      # servidor de desarrollo
 npm run build    # versión final en dist/
 ```
 
-Controles: flechas o A/D para moverse, Shift para correr, espacio para saltar,
-M para silenciar. Mando: stick izquierdo, R2 y A (X en PlayStation).
+| Acción | Teclado | Mando |
+| --- | --- | --- |
+| Moverse | Flechas o A/D | Stick izquierdo |
+| Correr | Shift | R2 |
+| Saltar | Espacio, arriba o W | A (X en PlayStation) |
+| Golpear | J o X | X (Cuadrado) |
+| Diálogos | Arriba/abajo y espacio | Stick y A |
+| Silenciar | M | |
+
+- `src/art.ts`: personajes, ciudad y objetos.
+- `src/main.ts`: el nivel (posiciones al principio del archivo), historia y control.
+- `src/thug.ts`: comportamiento de los matones.
+- `src/dialog.ts`: caja de diálogo y decisiones.
+- `src/audio.ts`: efectos sintetizados.

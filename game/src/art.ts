@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 // Todo el arte del juego se dibuja aquí: no hay ningún archivo de imagen.
-export const W = 384, H = 216, WORLD = 1600, GROUND = 188;
+export const W = 384, H = 216, WORLD = 3200, GROUND = 188;
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -20,17 +20,63 @@ function texture(scene: Phaser.Scene, key: string, w: number, h: number, draw: (
   return t;
 }
 
-// ---------- Marco ----------
+// ---------- Personajes ----------
 
-export const FRAME_W = 24, FRAME_H = 36;
-export const IDLE = [0, 1], RUN = [2, 3, 4, 5, 6, 7, 8, 9], JUMP = 10, FALL = 11;
+export const FRAME_W = 32, FRAME_H = 36;
+export const IDLE = [0, 1], RUN = [2, 3, 4, 5, 6, 7, 8, 9];
+export const JUMP = 10, FALL = 11, WINDUP = 12, PUNCH = 13, HURT = 14;
 
 interface Pose {
   bob: number;
   /** Desplazamiento de cada pie (x) y cuánto se levanta (y). */
   legs: [[number, number], [number, number]];
   arm: number;
+  /** Puño: recogido (-1), estirado (1) o brazo normal (0). */
+  fist?: -1 | 0 | 1;
+  lean?: number;
 }
+
+interface Look {
+  skin: string; shade: string;
+  top: string; topShade: string; topLight: string;
+  legs: string; legsBack: string;
+  rim: string;
+  hat?: { color: string; band: string; brim: boolean };
+  hair?: string;
+  beard?: string;
+  suspenders?: string;
+  apron?: string;
+  tie?: string;
+  /** Largo del abrigo por debajo de la cintura. */
+  coat?: number;
+  belly?: boolean;
+}
+
+const LOOKS: Record<string, Look> = {
+  marco: {
+    skin: '#d49a7a', shade: '#9a6a55', top: '#eeeaf4', topShade: '#c8c2da', topLight: '#dcd7ea',
+    legs: '#2e2942', legsBack: '#1d1a2b', rim: '#ff4fa3', suspenders: '#3a2430',
+    hat: { color: '#241b2e', band: '#7a1f3d', brim: true },
+  },
+  thug: {
+    skin: '#c08a6c', shade: '#7f5646', top: '#7d2438', topShade: '#54172a', topLight: '#96324a',
+    legs: '#33303a', legsBack: '#222028', rim: '#ff9a5a', hat: { color: '#4a4238', band: '#5e5446', brim: false },
+  },
+  andre: {
+    skin: '#a8755a', shade: '#754d3c', top: '#4b5470', topShade: '#343b52', topLight: '#5d678a',
+    legs: '#1d1a2b', legsBack: '#141220', rim: '#4fe3ff', tie: '#c23a4e', coat: 7,
+    hat: { color: '#343b52', band: '#151a2a', brim: true },
+  },
+  vagabond: {
+    skin: '#b98a70', shade: '#8a8078', top: '#5c5a3e', topShade: '#403f2b', topLight: '#6d6a4a',
+    legs: '#3a332c', legsBack: '#2a251f', rim: '#ffd08a', beard: '#9a948c', coat: 6,
+    hat: { color: '#4b3b34', band: '#4b3b34', brim: false },
+  },
+  merchant: {
+    skin: '#e0ad8c', shade: '#b07f66', top: '#8fa3b5', topShade: '#6b7f92', topLight: '#a5b8c9',
+    legs: '#3b3240', legsBack: '#2a2430', rim: '#ffd34f', hair: '#4a3328', apron: '#e6dcc4', belly: true,
+  },
+};
 
 function leg(c: Ctx, ox: number, hipY: number, dx: number, lift: number, color: string) {
   const footY = FRAME_H - 2 - lift;
@@ -39,28 +85,45 @@ function leg(c: Ctx, ox: number, hipY: number, dx: number, lift: number, color: 
   box(c, '#120c12', ox + 10 + dx, footY, 5, 2);
 }
 
-function marco(c: Ctx, ox: number, p: Pose) {
-  const y = p.bob;
-  box(c, '#b9b4c9', ox + 10 - p.arm, 14 + y, 3, 8);          // brazo trasero
-  box(c, '#9a6a55', ox + 10 - p.arm, 22 + y, 3, 2);
-  leg(c, ox, 23 + y, p.legs[1][0], p.legs[1][1], '#1d1a2b');
-  box(c, '#eeeaf4', ox + 8, 13 + y, 8, 10);                    // camisa blanca
-  box(c, '#c8c2da', ox + 8, 13 + y, 2, 10);
-  box(c, '#3a2430', ox + 11, 13 + y, 1, 10);                   // tirante
-  box(c, '#120c12', ox + 8, 22 + y, 8, 2);                     // cinturón
-  leg(c, ox, 23 + y, p.legs[0][0], p.legs[0][1], '#2e2942');
-  box(c, '#d49a7a', ox + 9, 7 + y, 7, 6);                      // cabeza
-  box(c, '#9a6a55', ox + 9, 11 + y, 7, 2);                     // barba de dos días
-  box(c, '#120c12', ox + 14, 9 + y, 1, 1);                     // ojo
-  box(c, '#241b2e', ox + 8, 4 + y, 8, 3);                      // sombrero
-  box(c, '#7a1f3d', ox + 8, 6 + y, 8, 1);
-  box(c, '#241b2e', ox + 6, 7 + y, 13, 1);
-  box(c, '#ff4fa3', ox + 8, 4 + y, 1, 3);                      // luz de contorno
-  box(c, '#dcd7ea', ox + 11 + p.arm, 14 + y, 3, 8);            // brazo delantero
-  box(c, '#d49a7a', ox + 11 + p.arm, 22 + y, 3, 2);
+function person(c: Ctx, frameX: number, p: Pose, k: Look) {
+  const ox = frameX + 4, y = p.bob, x = ox + (p.lean ?? 0);
+  box(c, k.topShade, x + 10 - p.arm, 14 + y, 3, 8);            // brazo trasero
+  box(c, k.shade, x + 10 - p.arm, 22 + y, 3, 2);
+  leg(c, ox, 23 + y, p.legs[1][0], p.legs[1][1], k.legsBack);
+  leg(c, ox, 23 + y, p.legs[0][0], p.legs[0][1], k.legs);
+  box(c, k.top, x + 8, 13 + y, 8, 10);
+  if (k.belly) box(c, k.top, x + 15, 16 + y, 3, 7);
+  box(c, k.topShade, x + 8, 13 + y, 2, 10);
+  if (k.suspenders) box(c, k.suspenders, x + 11, 13 + y, 1, 10);
+  if (k.tie) { box(c, '#e8e4ee', x + 13, 13 + y, 3, 3); box(c, k.tie, x + 14, 14 + y, 1, 5); }
+  if (k.coat) { box(c, k.top, x + 7, 23 + y, 9, k.coat); box(c, k.topShade, x + 7, 23 + y, 2, k.coat); }
+  else box(c, '#120c12', x + 8, 22 + y, 8, 2);
+  if (k.apron) box(c, k.apron, x + 12, 16 + y, 6, 11);
+  box(c, k.skin, x + 9, 7 + y, 7, 6);                          // cabeza
+  box(c, k.beard ?? k.shade, x + 9, 11 + y, 7, k.beard ? 4 : 2);
+  box(c, '#120c12', x + 14, 9 + y, 1, 1);
+  if (k.hair) { box(c, k.hair, x + 8, 7 + y, 2, 4); box(c, k.skin, x + 9, 6 + y, 6, 1); }
+  if (k.hat) {
+    const h = k.hat;
+    box(c, h.color, x + 8, (h.brim ? 4 : 5) + y, 8, 3);
+    box(c, h.band, x + 8, 6 + y, 8, 1);
+    box(c, h.color, x + (h.brim ? 6 : 8), 7 + y, h.brim ? 13 : 10, 1);
+    box(c, k.rim, x + 8, 5 + y, 1, 2);
+  }
+  box(c, k.rim, x + 8, 14 + y, 1, 4);                          // luz de contorno
+  if (p.fist === 1) {
+    box(c, k.topLight, x + 13, 14 + y, 9, 3);
+    box(c, k.skin, x + 22, 13 + y, 4, 4);
+  } else if (p.fist === -1) {
+    box(c, k.topLight, x + 5, 14 + y, 7, 3);
+    box(c, k.skin, x + 3, 13 + y, 4, 4);
+  } else {
+    box(c, k.topLight, x + 11 + p.arm, 14 + y, 3, 8);          // brazo delantero
+    box(c, k.skin, x + 11 + p.arm, 22 + y, 3, 2);
+  }
 }
 
-function marcoPoses(): Pose[] {
+function poses(): Pose[] {
   const idle: Pose[] = [0, 1].map(bob => ({ bob, legs: [[1, 0], [-2, 0]], arm: 0 }));
   const run: Pose[] = RUN.map((_, i) => {
     const a = (i / RUN.length) * Math.PI * 2;
@@ -75,6 +138,9 @@ function marcoPoses(): Pose[] {
     ...run,
     { bob: -1, legs: [[3, 6], [-3, 3]], arm: 3 },
     { bob: 0, legs: [[4, 2], [-4, 1]], arm: -3 },
+    { bob: 1, legs: [[3, 0], [-4, 0]], arm: 0, fist: -1, lean: -1 },
+    { bob: 0, legs: [[5, 0], [-5, 0]], arm: -2, fist: 1, lean: 2 },
+    { bob: 1, legs: [[3, 0], [-2, 0]], arm: -4, lean: -3 },
   ];
 }
 
@@ -96,10 +162,12 @@ function skyline(c: Ctx, width: number, seed: number, base: string, window: stri
 }
 
 export function createTextures(scene: Phaser.Scene) {
-  const poses = marcoPoses();
-  const sheet = texture(scene, 'marco', FRAME_W * poses.length, FRAME_H, c =>
-    poses.forEach((p, i) => marco(c, i * FRAME_W, p)));
-  poses.forEach((_, i) => sheet.add(i, 0, i * FRAME_W, 0, FRAME_W, FRAME_H));
+  const frames = poses();
+  for (const [name, look] of Object.entries(LOOKS)) {
+    const sheet = texture(scene, name, FRAME_W * frames.length, FRAME_H, c =>
+      frames.forEach((p, i) => person(c, i * FRAME_W, p, look)));
+    frames.forEach((_, i) => sheet.add(i, 0, i * FRAME_W, 0, FRAME_W, FRAME_H));
+  }
 
   texture(scene, 'sky', W, H, c => {
     const g = c.createLinearGradient(0, 0, 0, H);
@@ -116,7 +184,7 @@ export function createTextures(scene: Phaser.Scene) {
     box(c, '#6d5c85', 0, 0, WORLD, 1);
     for (let x = 0; x < WORLD; x += 24) box(c, '#191322', x, 1, 1, 9);
     box(c, '#100c18', 0, 10, WORLD, H - GROUND - 10);
-    for (let i = 0; i < 900; i++) box(c, '#3d3350', r() * WORLD, 2 + r() * 26, 2, 1);
+    for (let i = 0; i < 1800; i++) box(c, '#3d3350', r() * WORLD, 2 + r() * 26, 2, 1);
   });
 
   texture(scene, 'crate', 20, 18, c => {
@@ -135,6 +203,44 @@ export function createTextures(scene: Phaser.Scene) {
   texture(scene, 'lamp', 14, 78, c => {
     box(c, '#0d0a14', 6, 6, 2, 72); box(c, '#0d0a14', 3, 74, 8, 4);
     box(c, '#0d0a14', 1, 2, 12, 4); box(c, '#ffe7b0', 3, 6, 8, 3);
+  });
+  texture(scene, 'bricks', 48, 32, c => {
+    box(c, '#1a1026', 0, 0, 48, 32);
+    const r = seeded(9);
+    for (let row = 0; row < 4; row++)
+      for (let i = -1; i < 4; i++)
+        box(c, r() > 0.8 ? '#352240' : '#2a1a36', i * 16 + (row % 2) * 8 + 1, row * 8 + 1, 15, 7);
+  });
+  texture(scene, 'shop', 120, 74, c => {
+    box(c, '#2a1c22', 0, 0, 120, 74); box(c, '#4a3230', 2, 2, 116, 12);
+    for (let i = 0; i < 12; i++) box(c, i % 2 ? '#8c2f3f' : '#d8cdb8', i * 10, 16, 10, 7);
+    box(c, '#e0a850', 8, 28, 62, 30); box(c, '#a86f3a', 8, 48, 62, 10);
+    for (let i = 0; i < 6; i++) { box(c, '#5a3524', 12 + i * 10, 41, 6, 7); box(c, '#7f9a5a', 13 + i * 10, 38, 4, 3); }
+    box(c, '#2a1c22', 38, 28, 2, 30);
+    box(c, '#150d14', 82, 28, 24, 46); box(c, '#5a3524', 84, 30, 20, 44); box(c, '#e0a850', 87, 34, 14, 14);
+    box(c, '#d8b45a', 100, 54, 2, 2);
+  });
+  texture(scene, 'car', 92, 34, c => {
+    box(c, '#1b2236', 4, 14, 84, 12); box(c, '#1b2236', 22, 3, 40, 12); box(c, '#1b2236', 26, 1, 32, 3);
+    box(c, '#4f6a8a', 26, 5, 15, 8); box(c, '#4f6a8a', 44, 5, 14, 8);
+    box(c, '#39466a', 4, 14, 84, 1); box(c, '#8a93a8', 2, 23, 88, 2);
+    box(c, '#ffe7b0', 1, 16, 4, 4); box(c, '#d23b4a', 86, 16, 3, 4);
+    for (const x of [12, 66]) {
+      box(c, '#0b0910', x, 20, 14, 14); box(c, '#0b0910', x - 1, 22, 16, 10); box(c, '#8a93a8', x + 4, 24, 6, 6);
+    }
+  });
+  texture(scene, 'trash', 16, 16, c => {
+    box(c, '#4d5560', 2, 3, 12, 13); box(c, '#6c7683', 4, 3, 2, 13); box(c, '#8a93a8', 1, 1, 14, 3); box(c, '#8a93a8', 6, 0, 4, 1);
+  });
+  texture(scene, 'puddle', 44, 4, c => {
+    box(c, '#4a5688', 4, 0, 36, 4); box(c, '#4a5688', 0, 1, 44, 2); box(c, '#93a4dc', 8, 1, 16, 1); box(c, '#ff4fa3', 28, 2, 8, 1);
+  });
+  texture(scene, 'bill', 11, 7, c => {
+    box(c, '#2d6b45', 0, 0, 11, 7); box(c, '#8fd69a', 1, 1, 9, 5); box(c, '#2d6b45', 4, 2, 3, 3);
+  });
+  texture(scene, 'heart', 7, 6, c => {
+    box(c, '#ffffff', 1, 0, 2, 1); box(c, '#ffffff', 4, 0, 2, 1); box(c, '#ffffff', 0, 1, 7, 2);
+    box(c, '#ffffff', 1, 3, 5, 1); box(c, '#ffffff', 2, 4, 3, 1); box(c, '#ffffff', 3, 5, 1, 1);
   });
   texture(scene, 'drop', 1, 7, c => box(c, 'rgba(180,200,255,0.55)', 0, 0, 1, 7));
   texture(scene, 'splash', 2, 1, c => box(c, '#b4c8ff', 0, 0, 2, 1));
