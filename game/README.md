@@ -1,6 +1,6 @@
-# Bajo las Órdenes
+# Morgana Steel
 
-Plataformas 2D noir. Ahora mismo contiene el Nivel 1 completo. Todo el arte y
+Plataformas 2D noir. Ahora mismo contiene el Nivel 1, "Bajo las Órdenes". Todo el arte y
 el sonido se generan por código; no hay archivos de imagen ni de audio.
 
 ```bash
