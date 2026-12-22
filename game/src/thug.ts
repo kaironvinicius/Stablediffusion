@@ -3,7 +3,7 @@ import { HURT, PUNCH, WINDUP } from './art';
 
 const PATROL = 28, CHASE = 52, SIGHT = 90, REACH = 22;
 
-/** Matón: patrulla, persigue si ve a Marco y avisa antes de cada golpe. */
+/** Matón robot: patrulla, persigue si ve a Marco y avisa antes de cada golpe. */
 export class Thug extends Phaser.Physics.Arcade.Sprite {
   hp = 3;
   private mode: 'patrol' | 'windup' | 'recover' | 'stun' | 'down' = 'patrol';
@@ -39,7 +39,7 @@ export class Thug extends Phaser.Physics.Arcade.Sprite {
     const away = Math.sign(this.x - from) || 1;
     this.anims.stop();
     this.setFrame(HURT).setVelocity(away * 90, -60).setFlipX(away > 0).setTintFill(0xffffff);
-    this.scene.time.delayedCall(70, () => this.clearTint());
+    this.scene.time.delayedCall(50, () => this.clearTint());
     if (this.hp > 0) {
       this.mode = 'stun';
       this.until = now + 380;
@@ -53,7 +53,7 @@ export class Thug extends Phaser.Physics.Arcade.Sprite {
     this.mode = 'down';
     this.body!.enable = false;
     this.scene.tweens.add({ targets: this, angle: this.flipX ? 90 : -90, y: this.y + 12, duration: 220 });
-    this.scene.tweens.add({ targets: this, alpha: 0, delay: 1400, duration: 500 });
+    this.scene.tweens.add({ targets: this, alpha: 0, delay: 350, duration: 250 });
   }
 
   think(now: number, marco: Phaser.Physics.Arcade.Sprite, strike: (from: number) => void) {

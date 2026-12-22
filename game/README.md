@@ -20,6 +20,6 @@ npm run build    # versión final en dist/
 
 - `src/art.ts`: personajes, ciudad y objetos.
 - `src/main.ts`: el nivel (posiciones al principio del archivo), historia y control.
-- `src/thug.ts`: comportamiento de los matones.
+- `src/thug.ts`: comportamiento de los matones robot.
 - `src/dialog.ts`: caja de diálogo y decisiones.
 - `src/audio.ts`: efectos sintetizados.

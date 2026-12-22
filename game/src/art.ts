@@ -55,6 +55,8 @@ interface Look {
   /** Largo del abrigo por debajo de la cintura. */
   coat?: number;
   belly?: boolean;
+  /** Cabeza de chapa, con ojo encendido y rejilla en la boca. */
+  robot?: boolean;
 }
 
 const LOOKS: Record<string, Look> = {
@@ -64,8 +66,8 @@ const LOOKS: Record<string, Look> = {
     hat: { color: '#241b2e', band: '#7a1f3d', brim: true },
   },
   thug: {
-    skin: '#c08a6c', shade: '#7f5646', top: '#7d2438', topShade: '#54172a', topLight: '#96324a',
-    legs: '#33303a', legsBack: '#222028', rim: '#ff9a5a', hat: { color: '#4a4238', band: '#5e5446', brim: false },
+    skin: '#a9b9c9', shade: '#66788c', top: '#7d2438', topShade: '#54172a', topLight: '#96324a',
+    legs: '#5c6b7d', legsBack: '#3b4653', rim: '#ff9a5a', robot: true, hat: { color: '#4a4238', band: '#5e5446', brim: false },
   },
   andre: {
     skin: '#a8755a', shade: '#754d3c', top: '#4b5470', topShade: '#343b52', topLight: '#5d678a',
@@ -112,6 +114,15 @@ function person(c: Ctx, frameX: number, p: Pose, k: Look) {
   box(c, k.skin, x + 9, 7 + y, 7, 6);                          // cabeza
   box(c, k.beard ?? k.shade, x + 9, 11 + y, 7, k.beard ? 4 : 2);
   box(c, '#120c12', x + 14, 9 + y, 1, 1);
+  if (k.robot) {
+    box(c, '#e6eef6', x + 10, 8 + y, 1, 3);                    // brillo de la chapa
+    box(c, '#2a1216', x + 12, 8 + y, 4, 2);
+    box(c, '#ff4a3a', x + 13, 8 + y, 2, 2);                    // ojo
+    for (const i of [10, 12, 14]) box(c, '#2f3a47', x + i, 11 + y, 1, 2);
+    box(c, '#66788c', x + 11, 13 + y, 3, 1);                   // cuello
+    box(c, '#a9b9c9', x + 12, 15 + y, 3, 4);                   // placa del pecho
+    box(c, '#4fe3ff', x + 13, 16 + y, 1, 1);
+  }
   if (k.hair) { box(c, k.hair, x + 8, 7 + y, 2, 4); box(c, k.skin, x + 9, 6 + y, 6, 1); }
   if (k.hat) {
     const h = k.hat;
@@ -254,6 +265,19 @@ export function createTextures(scene: Phaser.Scene) {
     box(c, '#ffffff', 1, 3, 5, 1); box(c, '#ffffff', 2, 4, 3, 1); box(c, '#ffffff', 3, 5, 1, 1);
   });
   texture(scene, 'drop', 1, 7, c => box(c, 'rgba(180,200,255,0.55)', 0, 0, 1, 7));
+  texture(scene, 'spark', 2, 2, c => box(c, '#ffffff', 0, 0, 2, 2));
+  texture(scene, 'smoke', 20, 14, c => {
+    const puff = (color: string, up: number) => {
+      box(c, color, 3, 6 - up, 14, 6);
+      box(c, color, 1, 8 - up, 18, 3);
+      box(c, color, 6, 3 - up, 8, 4);
+      box(c, color, 5, 11 - up, 10, 2);
+    };
+    puff('#6f6a80', 0);
+    puff('#b9b4c9', 1);
+    box(c, '#e4e0ee', 7, 3, 5, 1);
+    box(c, '#e4e0ee', 4, 6, 3, 1);
+  });
   texture(scene, 'splash', 2, 1, c => box(c, '#b4c8ff', 0, 0, 2, 1));
   texture(scene, 'glow', 96, 96, c => {
     const g = c.createRadialGradient(48, 48, 0, 48, 48, 48);

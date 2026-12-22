@@ -51,6 +51,8 @@ export const step = () => burst(500, 'lowpass', 0.25, 0.07);
 export const jump = () => burst(1400, 'bandpass', 0.2, 0.12);
 export const land = () => burst(300, 'lowpass', 0.5, 0.14);
 export const hit = () => { burst(900, 'lowpass', 0.7, 0.1); burst(160, 'lowpass', 0.9, 0.16); };
+export const clang = () => { burst(3200, 'bandpass', 0.6, 0.12); tone(1240, 0.05, 0.14); tone(1870, 0.03, 0.2); };
+export const wreck = () => { burst(420, 'lowpass', 0.9, 0.4); tone(180, 0.06, 0.3); };
 export const swing = () => burst(2200, 'bandpass', 0.12, 0.09);
 export const splash = () => burst(1800, 'highpass', 0.08, 0.1);
 export const talk = () => tone(220 + Math.random() * 60, 0.03, 0.04);

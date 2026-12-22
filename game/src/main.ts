@@ -7,6 +7,7 @@ import * as audio from './audio';
 const WALK = 70, SPRINT = 125, MAX_HP = 5;
 // Salto: corriendo se llega algo más alto, y al soltar el botón se corta la subida.
 const GRAVITY = 900, JUMP_WALK = 280, JUMP_RUN = 300, JUMP_CUT = 190;
+const HIT_POINTS = 10, WRECK_POINTS = 50;
 const FLOOR = GROUND - 18;
 
 // Recorrido del nivel, de izquierda a derecha.
@@ -31,6 +32,7 @@ const BILLS: [number, number][] = [[570, 150], [1030, 130], [1460, 88], [1556, 8
 interface Save {
   checkpoint: number;
   money: number;
+  score: number;
   bills: number[];
   downed: number[];
   vagabond: '' | 'gave' | 'refused';
@@ -39,7 +41,7 @@ interface Save {
   intro: boolean;
 }
 const fresh = (): Save => ({
-  checkpoint: 0, money: 10, bills: [], downed: [], vagabond: '', method: '', paid: false, intro: false,
+  checkpoint: 0, money: 10, score: 0, bills: [], downed: [], vagabond: '', method: '', paid: false, intro: false,
 });
 
 // Si la página se actualiza con la partida en marcha, se conserva el progreso.
@@ -63,6 +65,8 @@ class Level extends Phaser.Scene {
   private hp = MAX_HP;
   private hearts: Phaser.GameObjects.Image[] = [];
   private cash!: Phaser.GameObjects.Text;
+  private points!: Phaser.GameObjects.Text;
+  private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
   private hint!: Phaser.GameObjects.Text;
 
   private airborne = false;
@@ -73,6 +77,7 @@ class Level extends Phaser.Scene {
   private jumpAsked = -1000;
   private punchUntil = 0;
   private punchReady = 0;
+  private striking = false;
   private safeUntil = 0;
   private staggerUntil = 0;
   private wet = false;
@@ -84,7 +89,7 @@ class Level extends Phaser.Scene {
 
   create() {
     Object.assign(this, {
-      thugs: [], buttons: [], hearts: [], hp: MAX_HP, scripted: false, chase: false, ended: false, airborne: false, rising: false, touchJumpHeld: false, replay: undefined,
+      thugs: [], buttons: [], hearts: [], hp: MAX_HP, scripted: false, chase: false, ended: false, airborne: false, rising: false, striking: false, touchJumpHeld: false, replay: undefined,
       safeUntil: 0, staggerUntil: 0, punchUntil: 0, punchReady: 0, jumpAsked: -1000,
       touch: { left: false, right: false, jump: false, punch: false },
     });
@@ -166,7 +171,7 @@ class Level extends Phaser.Scene {
     this.neon(560, 96, 'HOTEL', '#4fe3ff');
     this.neon(1210, 80, 'BAR', '#ffd34f');
     this.neon(1950, 108, 'CLUB', '#b47bff');
-    this.neon(MERCHANT - 18, GROUND - 82, 'COLMADO', '#ffb45a');
+    this.neon(MERCHANT - 18, GROUND - 82, 'TIENDA', '#ffb45a');
     this.neon(3010, 100, 'GARAJE', '#4fe3ff');
     this.add.image(0, GROUND, 'street').setOrigin(0);
 
@@ -217,6 +222,10 @@ class Level extends Phaser.Scene {
       x: { min: 0, max: W + 80 }, speedY: { min: 280, max: 360 }, speedX: -60, rotate: 10,
       lifespan: 650, quantity: 3, frequency: 16, advance: 700,
     }).setScrollFactor(0).setDepth(10);
+    this.sparks = this.add.particles(0, 0, 'spark', {
+      speed: { min: 50, max: 170 }, angle: { min: 200, max: 340 }, gravityY: 420, lifespan: { min: 180, max: 420 },
+      scale: { start: 1, end: 0.3 }, tint: [0xffffff, 0xffe27a, 0xffa23a], blendMode: 'ADD', emitting: false,
+    }).setDepth(11);
     this.add.particles(0, GROUND, 'splash', {
       x: { min: 0, max: WORLD }, speedY: { min: -30, max: -10 }, speedX: { min: -15, max: 15 },
       gravityY: 160, lifespan: 220, quantity: 8, frequency: 30, alpha: { start: 0.7, end: 0 },
@@ -230,6 +239,7 @@ class Level extends Phaser.Scene {
       this.hearts.push(this.add.image(8 + i * 10, 8, 'heart').setOrigin(0).setScrollFactor(0).setDepth(21));
     const font = { fontFamily: 'monospace', fontSize: '10px', color: '#8fd69a' };
     this.cash = this.add.text(W - 8, 5, '', font).setOrigin(1, 0).setScrollFactor(0).setDepth(21);
+    this.points = this.add.text(W / 2, 5, '', { ...font, color: '#ffd34f' }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(21);
     this.hint = this.add.text(W / 2, 24, '', { ...font, fontSize: '9px', color: '#eeeaf4', backgroundColor: '#0d0817cc', padding: { x: 5, y: 2 } })
       .setOrigin(0.5, 0).setScrollFactor(0).setDepth(21);
     this.refresh();
@@ -238,12 +248,35 @@ class Level extends Phaser.Scene {
   private refresh() {
     this.hearts.forEach((h, i) => h.setTint(i < this.hp ? 0xff4f6f : 0x3a2a44));
     this.cash.setText(`$${save.money}`);
+    this.points.setText(String(save.score).padStart(6, '0'));
   }
 
   private earn(amount: number) {
     save.money += amount;
     audio.coin();
     this.refresh();
+  }
+
+  /** Suma puntos y los deja flotando sobre el golpe. */
+  private award(points: number, x: number, y: number, big = false) {
+    save.score += points;
+    this.refresh();
+    const t = this.add.text(x, y, '+' + points, {
+      fontFamily: 'monospace', fontSize: big ? '11px' : '9px', fontStyle: 'bold', color: big ? '#ffd34f' : '#ffffff',
+      stroke: '#0d0817', strokeThickness: 2,
+    }).setOrigin(0.5).setDepth(12);
+    this.tweens.add({
+      targets: t, y: y - (big ? 34 : 18), alpha: { from: 1, to: 0 }, ease: 'Quad.in',
+      duration: big ? 1100 : 600, onComplete: () => t.destroy(),
+    });
+  }
+
+  private smoke(x: number, y: number) {
+    for (const [dx, delay, size] of [[0, 0, 1.2], [-7, 90, 0.8], [7, 160, 0.9]]) {
+      const s = this.add.image(x + dx, y, 'smoke').setDepth(8).setScale(size * 0.5);
+      this.tweens.add({ targets: s, y: y - 40, x: x + dx * 1.8, scale: size * 1.3, delay, duration: 1000, ease: 'Sine.out' });
+      this.tweens.add({ targets: s, alpha: 0, delay: delay + 500, duration: 500, onComplete: () => s.destroy() });
+    }
   }
 
   private showHint() {
@@ -316,7 +349,7 @@ class Level extends Phaser.Scene {
       save.intro = true;
       await this.wait(600);
       await this.dialog.say(
-        ['andre', 'Tu primer encargo de verdad, Marco. El del colmado, al final del callejón, nos debe cincuenta dólares.'],
+        ['andre', 'Tu primer encargo de verdad, Marco. El de la tienda, al final del callejón, nos debe cincuenta dólares.'],
         ['andre', 'Cóbralos. Cómo lo hagas es cosa tuya. Te espero al otro lado con el coche.'],
       );
     });
@@ -332,7 +365,7 @@ class Level extends Phaser.Scene {
         this.refresh();
         await this.dialog.say(
           ['vagabundo', 'No lo olvidaré. Desde la acera se oye todo, ¿sabes? Un día te será útil.'],
-          ['vagabundo', 'De momento, gratis: el del colmado sale corriendo a la mínima. Ten las piernas listas.'],
+          ['vagabundo', 'De momento, gratis: el de la tienda sale corriendo a la mínima. Ten las piernas listas.'],
         );
       } else {
         save.vagabond = 'refused';
@@ -411,9 +444,9 @@ class Level extends Phaser.Scene {
         ['andre', save.method === 'violence'
           ? 'Se ha oído el grito desde aquí. Tienes fuerza, y ahora todo el barrio lo sabe.'
           : 'Ni un ruido. Has cobrado con cuatro palabras. Eso es control, y no lo tiene cualquiera.'],
-        ['andre', kos === THUGS.length ? 'Y has barrido el callejón de matones. Los de arriba lo van a notar.'
-          : kos ? 'He visto que alguno se cruzó en tu camino. Bien resuelto.'
-            : 'Y sin pelearte con nadie por el camino. Listo.'],
+        ['andre', kos === THUGS.length ? 'Y no has dejado un robot en pie en todo el callejón. Los de arriba lo van a notar.'
+          : kos ? 'He visto chatarra echando humo por el camino. Bien resuelto.'
+            : 'Y sin tocar ni un robot por el camino. Listo.'],
         ['marco', '¿Y ahora qué?'],
         ['andre', 'Ahora subes al coche. En esta casa se empieza cobrando deudas, pero nadie llega arriba solo con eso.'],
       );
@@ -425,9 +458,10 @@ class Level extends Phaser.Scene {
     const line = (label: string, value: string) => label.padEnd(16, '.') + ' ' + value;
     const text = [
       'NIVEL 1 COMPLETADO', '',
+      line('Puntos', String(save.score)),
       line('Dinero', `$${save.money}`),
       line('Billetes', `${save.bills.length} de ${BILLS.length}`),
-      line('Matones', `${save.downed.length} de ${THUGS.length}`),
+      line('Robots', `${save.downed.length} de ${THUGS.length}`),
       line('Comerciante', save.method === 'violence' ? 'por la fuerza' : 'por las palabras'),
       line('Vagabundo', save.vagabond === 'gave' ? 'te debe una' : save.vagabond ? 'no le ayudaste' : 'ni lo viste'),
       '', this.isTouch ? 'Toca para jugar otra vez' : 'Espacio: jugar otra vez',
@@ -457,16 +491,33 @@ class Level extends Phaser.Scene {
     this.punchReady = time + 300;
     // En el aire es una patada: mismo golpe, se ve un poco más.
     this.punchUntil = time + (this.airborne ? 240 : 150);
+    this.striking = true;
     audio.swing();
+  }
+
+  /** El golpe sigue activo mientras dura el gesto, hasta que alcanza a alguien. */
+  private strike(time: number) {
+    if (!this.striking) return;
+    if (time >= this.punchUntil) { this.striking = false; return; }
     const facing = this.marco.flipX ? -1 : 1;
     const target = this.thugs.find(t => {
       const d = (t.x - this.marco.x) * facing;
       return !t.down && d > -4 && d < 30 && Math.abs(t.y - this.marco.y) < 22;
     });
     if (!target) return;
-    audio.hit();
+    this.striking = false;
+    audio.clang();
     this.cameras.main.shake(60, 0.003);
+    const hitY = Phaser.Math.Clamp(this.marco.y - 3, target.y - 12, target.y + 6);
+    this.sparks.explode(12, target.x - facing * 5, hitY);
+    this.award(HIT_POINTS, target.x, target.y - 22);
     if (target.hurt(this.marco.x, time)) {
+      this.time.delayedCall(300, () => {
+        audio.wreck();
+        this.sparks.explode(16, target.x, FLOOR + 8);
+        this.smoke(target.x, FLOOR + 6);
+        this.award(WRECK_POINTS, target.x, FLOOR - 6, true);
+      });
       save.downed.push(target.id);
       this.earn(5);
     }
@@ -555,6 +606,7 @@ class Level extends Phaser.Scene {
     if (input.jump) this.jumpAsked = time;
     if (onGround) this.lastGround = time;
     if (input.punch) this.punch(time);
+    this.strike(time);
 
     if (time > this.staggerUntil) {
       const speed = (input.run ? SPRINT : WALK) * (this.wet ? 0.6 : 1) * (time < this.punchUntil && onGround ? 0.3 : 1);
